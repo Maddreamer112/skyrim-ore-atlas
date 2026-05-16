@@ -2,39 +2,6 @@
 
 Interactive map showing all ore vein & mine locations across Skyrim.
 
-## Files
-
-```
-skyrim-ore-atlas/
-├── public/
-│   ├── index.html      ← Main app
-│   ├── data.js         ← All 42 ore locations (coordinates + tips)
-│   ├── atlas.js        ← Pan/zoom engine + UI logic
-│   └── skyrim-map.jpg  ← Your Skyrim screenshot (1920×1140)
-└── vercel.json         ← Vercel deployment config
-```
-
-## Deploy to Vercel
-
-### Option 1 — Vercel CLI (fastest)
-```bash
-npm i -g vercel
-cd skyrim-ore-atlas
-vercel
-```
-Follow the prompts. Done — you'll get a live URL.
-
-### Option 2 — Vercel Dashboard (drag & drop)
-1. Go to https://vercel.com/new
-2. Drag the entire `skyrim-ore-atlas` folder onto the page
-3. Click Deploy
-
-### Option 3 — GitHub
-1. Push this folder to a GitHub repo
-2. Import it at https://vercel.com/new
-3. Framework Preset: **Other**
-4. Root Directory: leave blank (or set to `/`)
-5. Click Deploy
 
 ## Features
 - **Drag to pan**, scroll/pinch to zoom
