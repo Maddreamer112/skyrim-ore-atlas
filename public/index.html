@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skyrim Ore Mining Atlas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Cinzel+Decorative:wght@700&family=Crimson+Text:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #060810;
+    --bg2:      #08070c;
+    --bg3:      #0d0b10;
+    --border:   #1e1a14;
+    --border2:  #2e2618;
+    --gold:     #d4a820;
+    --text:     #d4c9a8;
+    --muted:    #6a5a38;
+    --sidebar:  240px;
+  }
+
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Cinzel', serif; }
+
+  /* ── LAYOUT ── */
+  #app { display: flex; flex-direction: column; height: 100vh; }
+
+  /* HEADER */
+  #header {
+    flex-shrink: 0;
+    text-align: center;
+    padding: 8px 12px 6px;
+    border-bottom: 1px solid var(--border2);
+    background: linear-gradient(180deg, #0c0a06 0%, var(--bg) 100%);
+    position: relative;
+  }
+  #header .sub { font-size: 8px; letter-spacing: 5px; color: #6a5a38; margin-bottom: 3px; }
+  #header h1 {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: clamp(13px, 2.5vw, 22px);
+    font-weight: 700;
+    background: linear-gradient(180deg, #f5e090 0%, #d4a820 50%, #a07818 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: 3px;
+  }
+  #header .hint { font-size: 8px; color: #4a3a28; letter-spacing: 3px; margin-top: 2px; }
+
+  /* FILTER BAR */
+  #filterbar {
+    flex-shrink: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    padding: 6px 10px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+  }
+  .ore-btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 2px;
+    border: 1px solid #333;
+    background: #0d0d0d;
+    color: #555;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    font-family: 'Cinzel', serif;
+    white-space: nowrap;
+    transition: box-shadow 0.15s, border-color 0.15s, color 0.15s, background 0.15s;
+  }
+  .ore-btn.active { box-shadow: 0 0 8px var(--c, #fff2); }
+  .ore-btn .gem {
+    width: 8px; height: 8px;
+    border-radius: 1px;
+    transform: rotate(45deg);
+    flex-shrink: 0;
+    transition: background 0.15s;
+  }
+  .all-btn {
+    padding: 4px 12px;
+    border-radius: 2px;
+    border: 1px solid var(--border2);
+    background: #111;
+    color: var(--gold);
+    font-size: 9px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    font-family: 'Cinzel', serif;
+    transition: background 0.15s;
+  }
+  .all-btn:hover { background: #1a1408; }
+
+  /* BODY */
+  #body { display: flex; flex: 1; overflow: hidden; min-height: 0; }
+
+  /* MAP WRAP */
+  #mapwrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: #040608;
+    cursor: grab;
+    min-width: 0;
+  }
+  #mapwrap:active { cursor: grabbing; }
+  #mapcanvas {
+    position: absolute;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+  #mapcanvas img {
+    display: block;
+    -webkit-user-drag: none;
+    user-select: none;
+    pointer-events: none;
+  }
+  #markersvg {
+    position: absolute;
+    top: 0; left: 0;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .marker { cursor: pointer; pointer-events: all; }
+  .marker:hover .gem-diamond { filter: brightness(1.4); }
+
+  /* TOOLTIP */
+  #tooltip {
+    position: absolute;
+    pointer-events: none;
+    z-index: 100;
+    display: none;
+    background: rgba(6,4,10,0.95);
+    border-radius: 3px;
+    padding: 6px 10px;
+    font-size: 9px;
+    line-height: 1.7;
+    max-width: 200px;
+    border: 1px solid #4a3820;
+  }
+  #tooltip .tt-name { font-weight: 600; font-size: 10px; }
+  #tooltip .tt-meta { color: #8a7850; font-family: 'Crimson Text', serif; font-size: 11px; }
+
+  /* ZOOM BAR */
+  #zoombar {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    z-index: 10;
+  }
+  .zoom-btn {
+    width: 28px; height: 28px;
+    background: rgba(8,6,14,0.9);
+    border: 1px solid var(--border2);
+    color: #8a7840;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    border-radius: 2px;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.1s;
+  }
+  .zoom-btn:hover { background: rgba(20,14,4,0.95); color: var(--gold); }
+  .zoom-btn.reset { font-size: 10px; font-family: 'Cinzel', serif; letter-spacing: 0; }
+
+  /* COMPASS */
+  #compass {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    width: 44px; height: 44px;
+    z-index: 10;
+  }
+
+  /* SCALE BAR */
+  #scalebar {
+    position: absolute;
+    bottom: 16px;
+    left: 66px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  #scalebar .sb-line {
+    width: 80px; height: 3px;
+    background: linear-gradient(to right, var(--gold) 50%, transparent 50%);
+    background-size: 20px 100%;
+    border: 1px solid var(--border2);
+  }
+  #scalebar .sb-label { font-size: 7px; color: #4a3a28; letter-spacing: 1px; }
+
+  /* SIDEBAR */
+  #sidebar {
+    width: var(--sidebar);
+    flex-shrink: 0;
+    background: var(--bg2);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* DETAIL PANEL */
+  #detail {
+    display: none;
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  #detail .section-label { font-size: 7px; letter-spacing: 4px; color: #4a3a28; margin-bottom: 8px; }
+  #detail .loc-name { font-size: 11px; font-weight: 600; line-height: 1.3; margin-bottom: 7px; display: flex; align-items: flex-start; gap: 7px; }
+  #detail .loc-name .gem { width: 11px; height: 11px; border-radius: 1px; transform: rotate(45deg); flex-shrink: 0; margin-top: 2px; }
+  .tag { display: inline-block; padding: 2px 7px; border-radius: 2px; font-size: 7px; letter-spacing: 1px; margin: 0 3px 3px 0; border: 1px solid; }
+  #detail .tip { font-family: 'Crimson Text', serif; font-size: 12px; color: #a09070; line-height: 1.7; margin: 8px 0; }
+  #detail .meta-row { font-size: 8px; color: #4a4030; line-height: 2; border-top: 1px solid var(--border); padding-top: 7px; }
+  #detail .meta-row span { color: #6a5a38; }
+  #detail .deselect {
+    margin-top: 10px; width: 100%; padding: 5px;
+    background: transparent; border: 1px solid #2a2010;
+    color: var(--muted); font-size: 7px; letter-spacing: 2px;
+    cursor: pointer; font-family: 'Cinzel', serif;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  #detail .deselect:hover { border-color: #4a3820; color: var(--gold); }
+
+  /* SUMMARY PANEL */
+  #summary {
+    padding: 10px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  #summary .section-label { font-size: 7px; letter-spacing: 4px; color: #4a3a28; margin-bottom: 6px; }
+  .sum-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 7px;
+    border-radius: 2px;
+    cursor: pointer;
+    margin-bottom: 3px;
+    border: 1px solid transparent;
+    transition: all 0.15s;
+  }
+  .sum-row:hover { border-color: #2a2010; }
+  .sum-row.active { border-color: var(--c); }
+  .sum-left { display: flex; align-items: center; gap: 6px; }
+  .sum-gem { width: 7px; height: 7px; border-radius: 1px; transform: rotate(45deg); flex-shrink: 0; }
+  .sum-name { font-size: 9px; letter-spacing: 1px; }
+  .sum-right { font-size: 8px; opacity: 0.7; }
+
+  /* LOC LIST */
+  #loclist { flex: 1; overflow-y: auto; }
+  #loclist::-webkit-scrollbar { width: 4px; background: transparent; }
+  #loclist::-webkit-scrollbar-thumb { background: #2a2010; border-radius: 2px; }
+  .loc-row {
+    padding: 6px 10px;
+    border-bottom: 1px solid #0d0d0d;
+    cursor: pointer;
+    border-left: 2px solid transparent;
+    transition: background 0.1s, border-color 0.1s;
+  }
+  .loc-row:hover { background: #0e0c08; }
+  .loc-row.sel { background: #14100a; border-left-color: var(--c); }
+  .loc-row .r-name { font-size: 9px; font-weight: 600; margin-bottom: 1px; }
+  .loc-row .r-meta { font-size: 8px; color: #5a4a30; }
+
+  /* LEGEND */
+  #legend {
+    padding: 8px 10px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+    font-size: 8px;
+    color: #4a4030;
+    line-height: 2.2;
+  }
+  #legend .section-label { font-size: 7px; letter-spacing: 4px; color: #4a3a28; margin-bottom: 4px; }
+  .leg-row { display: flex; align-items: center; gap: 7px; }
+  .leg-dot { width: 8px; height: 8px; border-radius: 1px; transform: rotate(45deg); background: var(--gold); flex-shrink: 0; }
+  .leg-ring { width: 10px; height: 10px; border: 1px dashed var(--gold); border-radius: 50%; flex-shrink: 0; }
+  .leg-city { width: 7px; height: 7px; border-radius: 50%; background: #806040; border: 1px solid #604828; flex-shrink: 0; }
+
+  /* TIPS */
+  #tips {
+    padding: 8px 10px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  #tips .section-label { font-size: 7px; letter-spacing: 4px; color: #4a3a28; margin-bottom: 4px; }
+  .tip-item { font-size: 8px; color: #5a4a30; font-family: 'Crimson Text', serif; line-height: 1.6; padding-left: 7px; border-left: 1px solid #2a2010; margin-bottom: 3px; }
+
+  /* FOOTER */
+  #footer {
+    flex-shrink: 0;
+    text-align: center;
+    padding: 4px;
+    border-top: 1px solid var(--border);
+    font-size: 7px;
+    color: #2a2015;
+    letter-spacing: 2px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HEADER -->
+  <div id="header">
+    <div class="sub">THE ELDER SCROLLS V</div>
+    <h1>SKYRIM ORE MINING ATLAS</h1>
+    <div class="hint">DRAG TO PAN &nbsp;•&nbsp; SCROLL TO ZOOM &nbsp;•&nbsp; CLICK MARKERS FOR DETAILS</div>
+  </div>
+
+  <!-- FILTER BAR -->
+  <div id="filterbar">
+    <button class="all-btn" onclick="toggleAll()">ALL</button>
+  </div>
+
+  <!-- BODY -->
+  <div id="body">
+
+    <!-- MAP -->
+    <div id="mapwrap">
+      <div id="mapcanvas">
+        <img id="mapimg" src="skyrim-map.jpg" alt="Skyrim Map" draggable="false">
+        <svg id="markersvg"></svg>
+      </div>
+      <div id="tooltip">
+        <div class="tt-name" id="tt-name"></div>
+        <div class="tt-meta" id="tt-meta"></div>
+      </div>
+      <div id="zoombar">
+        <button class="zoom-btn" onclick="zoom(1.3)">+</button>
+        <button class="zoom-btn" onclick="zoom(0.77)">−</button>
+        <button class="zoom-btn reset" onclick="resetView()">↺</button>
+      </div>
+      <svg id="compass" viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="22" cy="22" r="20" fill="rgba(6,4,14,0.88)" stroke="#2e2618" stroke-width="1.2"/>
+        <polygon points="22,5 25,16 22,13 19,16" fill="#d4a820"/>
+        <polygon points="22,39 25,28 22,31 19,28" fill="#4a3820"/>
+        <polygon points="5,22 16,19 13,22 16,25" fill="#7a6838"/>
+        <polygon points="39,22 28,19 31,22 28,25" fill="#7a6838"/>
+        <text x="22" y="3.5" text-anchor="middle" fill="#d4a820" font-size="6.5" font-family="Cinzel,serif">N</text>
+        <text x="22" y="44" text-anchor="middle" fill="#4a3820" font-size="5.5" font-family="Cinzel,serif">S</text>
+        <text x="1" y="23" text-anchor="middle" fill="#6a5830" font-size="5.5" font-family="Cinzel,serif">W</text>
+        <text x="43" y="23" text-anchor="middle" fill="#6a5830" font-size="5.5" font-family="Cinzel,serif">E</text>
+      </svg>
+      <div id="scalebar">
+        <div class="sb-line"></div>
+        <div class="sb-label">SCALE</div>
+      </div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <div id="sidebar">
+      <!-- DETAIL (shown when marker selected) -->
+      <div id="detail">
+        <div class="section-label">SELECTED LOCATION</div>
+        <div class="loc-name" id="d-name"></div>
+        <div id="d-tags"></div>
+        <p class="tip" id="d-tip"></p>
+        <div class="meta-row" id="d-meta"></div>
+        <button class="deselect" onclick="deselect()">✕ DESELECT</button>
+      </div>
+
+      <!-- SUMMARY (shown when nothing selected) -->
+      <div id="summary">
+        <div class="section-label">ORE SUMMARY</div>
+        <div id="sum-rows"></div>
+      </div>
+
+      <!-- LOC LIST -->
+      <div id="loclist"></div>
+
+      <!-- LEGEND -->
+      <div id="legend">
+        <div class="section-label">MAP LEGEND</div>
+        <div class="leg-row"><div class="leg-dot"></div> Ore vein site</div>
+        <div class="leg-row"><div class="leg-ring"></div> Dedicated mine</div>
+        <div class="leg-row"><span style="color:#d4a820;font-size:10px">5+</span>&nbsp; Vein count label</div>
+        <div class="leg-row"><div class="leg-city"></div> City / Town</div>
+      </div>
+
+      <!-- TIPS -->
+      <div id="tips">
+        <div class="section-label">DRAGONBORN TIPS</div>
+        <div class="tip-item">Veins respawn every 10–30 in-game days.</div>
+        <div class="tip-item">Orc mines need Blood-Kin status.</div>
+        <div class="tip-item">Transmute: Iron → Silver → Gold ore.</div>
+        <div class="tip-item">Gloombound Mine has 16 ebony veins.</div>
+        <div class="tip-item">Kolskeggr has 17 gold veins + smelter.</div>
+      </div>
+    </div><!-- /sidebar -->
+
+  </div><!-- /body -->
+
+  <div id="footer">DATA FROM UESP WIKI &amp; ELDER SCROLLS FANDOM WIKI &nbsp;•&nbsp; SKYRIM: LEGENDARY EDITION</div>
+</div><!-- /app -->
+
+<script src="data.js"></script>
+<script src="atlas.js"></script>
+</body>
+</html>
